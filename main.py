@@ -26,23 +26,24 @@ import makefun_bot  # noqa: E402
 SOL = makefun_bot.LAMPORTS_PER_SOL
 
 # Entry: confirmed momentum, not a blind snipe and not a chase.
-MIN_RISE = 1.12          # price at least +12% from first seen
-MAX_RISE = 1.60          # but not already +60% (chasing the top)
-MIN_BUYERS = 6           # distinct buyer wallets seen
-MIN_BUY_SHARE = 0.72     # buy SOL / (buy + sell SOL) since launch
-MIN_RESERVE = 2 * SOL    # curve has real money in it
-MAX_RESERVE = 45 * SOL   # still well before graduation (~85 SOL)
-MAX_AGE_SLOTS = 900      # entry window after creation
-STAKE = SOL // 10        # 0.1 SOL target size, capped by the size cap
+MIN_RISE = 1.15          # price at least +15% from first seen
+MAX_RISE = 1.22          # but not already +22% (chasing the top)
+MIN_BUYERS = 12          # distinct buyer wallets seen
+MIN_BUY_SHARE = 0.82     # buy SOL / (buy + sell SOL) since launch
+MIN_RESERVE = 3 * SOL    # curve has real money in it
+MAX_RESERVE = 30 * SOL   # still well before graduation (~85 SOL)
+MAX_AGE_SLOTS = 600      # entry window after creation
+STAKE = SOL // 40        # 0.025 SOL target size, capped by the size cap
 MIN_STAKE = SOL // 50    # 0.02 SOL floor, above the 0.01 guardrail
 
 # Exits: cut losers, bank half a runner, trail the rest.
-HARD_STOP = 0.94         # -6% from entry: out, no debate
-TAKE_HALF = 1.30         # +30%: sell half, the rest rides free
-TRAIL_ARM = 1.08         # trailing stop arms at +8%
-TRAIL_GAP = 0.045        # sell if price falls 4.5% from its peak
-TIME_STOP_SLOTS = 600    # stale position: out after 600 slots
-STALE_SLOTS = 300        # if not up 2% after 300 slots, out early
+HARD_STOP = 0.95         # -5% from entry: out, no debate
+TAKE_HALF = 1.20         # +20%: sell half, the rest rides free
+TAKE_PROFIT = 1.12       # +12%: bank it, curve tops reverse fast
+TRAIL_ARM = 1.05         # trailing stop arms at +5%
+TRAIL_GAP = 0.03         # sell if price falls 3% from its peak
+TIME_STOP_SLOTS = 400    # stale position: out after 400 slots
+STALE_SLOTS = 200        # if not up 2% after 200 slots, out early
 SLIPPAGE_BPS = 1500
 
 assert MIN_STAKE >= SOL // 100, "stake floor must clear the 0.01 SOL guardrail"
@@ -114,7 +115,8 @@ def exit_orders(state, batch):
         ratio = price / coin.entry_price
         held_slots = state.slot - coin.entry_slot
         sell_all = (
-            ratio <= HARD_STOP
+            ratio >= TAKE_PROFIT
+            or ratio <= HARD_STOP
             or held_slots >= TIME_STOP_SLOTS
             or (held_slots >= STALE_SLOTS and ratio < 1.02)
             or (coin.peak_price >= coin.entry_price * TRAIL_ARM
